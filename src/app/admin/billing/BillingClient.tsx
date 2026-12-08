@@ -1,7 +1,8 @@
 "use client";
 
 import { useState, useRef, useEffect, useTransition } from "react";
-import { Plus, Trash2, Printer, X, Search, Loader2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Plus, Trash2, Printer, X, Search, Loader2, Eye } from "lucide-react";
 import { saveInvoice } from "./actions";
 
 interface Customer {
@@ -24,8 +25,182 @@ interface Service {
   price: number;
 }
 
+interface InvoicePreviewProps {
+  settings: any;
+  invoiceId: string;
+  invoiceDate: string | Date;
+  customerName: string;
+  customerPhone?: string | null;
+  items: { name: string; staffName?: string | null; price: number; qty: number }[];
+  subtotal: number;
+  customAmount?: number;
+  gst?: number;
+  includeGst?: boolean;
+  total: number;
+  advanceAmount?: number;
+  dueAmount?: number;
+  showAdvanceSection?: boolean;
+  paymentMode?: string;
+}
+
+function getUniqueStaffNames(items: { staffName?: string | null }[]): string[] {
+  return Array.from(
+    new Set(
+      (items || [])
+        .map((item) => (item.staffName || "").trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+function InvoiceDocument({
+  settings,
+  invoiceId,
+  invoiceDate,
+  customerName,
+  customerPhone,
+  items,
+  subtotal,
+  customAmount = 0,
+  gst = 0,
+  includeGst = false,
+  total,
+  advanceAmount = 0,
+  dueAmount = 0,
+  showAdvanceSection = false,
+  paymentMode,
+}: InvoicePreviewProps) {
+  const staffNames = getUniqueStaffNames(items);
+
+  return (
+    <div className="bg-white border border-neutral-200 rounded-2xl p-8 shadow-lg invoice-print-container">
+      {/* Header */}
+      <div className="flex justify-between items-start mb-8 border-b border-neutral-100 pb-6">
+        <div className="flex flex-col gap-3">
+          <div className="relative w-40 h-16 shrink-0 overflow-hidden">
+            <img src="/new-logo.jpg" alt="Shape Up Beauty Logo" className="w-full h-full object-contain object-left" />
+          </div>
+          <div className="text-sm text-neutral-500">
+            <p className="max-w-[200px] leading-relaxed">{settings.salonAddress}</p>
+            <p className="mt-1">Phone: {settings.salonPhone}</p>
+          </div>
+        </div>
+        <div className="text-right">
+          <h3 className="text-2xl font-bold text-neutral-800 mb-2">INVOICE</h3>
+          <p className="text-sm text-neutral-500"><span className="font-medium">Invoice No:</span> {invoiceId}</p>
+          <p className="text-sm text-neutral-500"><span className="font-medium">Date:</span> {new Date(invoiceDate).toLocaleDateString('en-GB')}</p>
+        </div>
+      </div>
+
+      {/* Bill To & Staff */}
+      <div className="mb-8 flex justify-between items-start gap-6">
+        <div>
+          <p className="text-sm font-semibold text-neutral-800 mb-2 border-b border-neutral-100 pb-2 inline-block">BILL TO</p>
+          {customerName ? (
+            <>
+              <p className="font-medium text-neutral-800 text-lg">{customerName}</p>
+              {customerPhone && <p className="text-sm text-neutral-500 mt-1">Phone: {customerPhone}</p>}
+            </>
+          ) : (
+            <p className="text-sm text-neutral-400 italic">Customer details will appear here</p>
+          )}
+        </div>
+        {staffNames.length > 0 && (
+          <div className="text-right">
+            <p className="text-sm font-semibold text-neutral-800 mb-2 border-b border-neutral-100 pb-2 inline-block">STAFF</p>
+            <p className="font-medium text-neutral-800 text-base">{staffNames.join(", ")}</p>
+          </div>
+        )}
+      </div>
+
+      {/* Items Table */}
+      <div className="mb-8 overflow-x-auto print:overflow-visible rounded-xl border border-neutral-200">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-neutral-50 text-neutral-600 text-sm">
+              <th className="py-3 px-4 print:px-2 font-medium border-b border-neutral-200">Description</th>
+              <th className="py-3 px-4 print:px-2 font-medium border-b border-neutral-200">Staff</th>
+              <th className="py-3 px-4 print:px-2 font-medium border-b border-neutral-200 text-right w-24">Rate</th>
+              <th className="py-3 px-4 print:px-2 font-medium border-b border-neutral-200 text-center w-20">Qty</th>
+              <th className="py-3 px-4 print:px-2 font-medium border-b border-neutral-200 text-right w-28">Amount</th>
+            </tr>
+          </thead>
+          <tbody className="text-sm">
+            {items.map((item, index) => (
+              <tr key={index} className="border-b border-neutral-100 last:border-0">
+                <td className="py-3 px-4 print:px-2 text-neutral-800">{item.name || <span className="text-neutral-400 italic">Item name</span>}</td>
+                <td className="py-3 px-4 print:px-2 text-neutral-700 font-medium">{item.staffName?.trim() || "-"}</td>
+                <td className="py-3 px-4 print:px-2 text-neutral-600 text-right">₹{item.price.toFixed(2)}</td>
+                <td className="py-3 px-4 print:px-2 text-neutral-600 text-center">{item.qty}</td>
+                <td className="py-3 px-4 print:px-2 text-neutral-800 font-medium text-right">₹{(item.price * item.qty).toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      {/* Summary */}
+      <div className="flex justify-end mb-8">
+        <div className="w-64 space-y-3">
+          <div className="flex justify-between text-sm text-neutral-600">
+            <span>Subtotal</span>
+            <span>₹{subtotal.toFixed(2)}</span>
+          </div>
+          {customAmount > 0 && (
+            <div className="flex justify-between text-sm text-neutral-600">
+              <span>Custom Amount</span>
+              <span>₹{customAmount.toFixed(2)}</span>
+            </div>
+          )}
+          {includeGst && gst > 0.01 && (
+            <div className="flex justify-between text-sm text-neutral-600">
+              <span>GST (18%)</span>
+              <span>₹{gst.toFixed(2)}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-lg font-bold text-neutral-800 pt-3 border-t border-neutral-200">
+            <span>Total</span>
+            <span>₹{total.toFixed(2)}</span>
+          </div>
+          {showAdvanceSection && (
+            <>
+              <div className="flex justify-between text-sm text-neutral-600">
+                <span>Advance Paid</span>
+                <span className="text-emerald-600">- ₹{advanceAmount.toFixed(2)}</span>
+              </div>
+              <div className="flex justify-between text-md font-bold text-neutral-800 pt-3 border-t border-neutral-200">
+                <span>Due Amount</span>
+                <span className={dueAmount > 0 ? "text-red-600" : "text-emerald-600"}>₹{dueAmount.toFixed(2)}</span>
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {/* Footer */}
+      <div className="border-t border-neutral-100 pt-6 flex justify-between items-center">
+        <div>
+          {paymentMode ? (
+            <>
+              <p className="text-sm font-medium text-neutral-800">Payment Mode</p>
+              <p className="text-sm text-neutral-500 mt-1">{paymentMode}</p>
+            </>
+          ) : (
+            <p className="text-sm text-neutral-500">Status: <span className="font-medium text-emerald-600">PAID</span></p>
+          )}
+        </div>
+        <div className="text-right">
+          <p className="text-sm text-neutral-500 italic">Thank you for choosing Shape Up!</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function BillingClient({ allCustomers, allServices, allInvoices, settings }: { allCustomers: Customer[], allServices: Service[], allInvoices?: any[], settings: any }) {
+  const router = useRouter();
   const [isCreating, setIsCreating] = useState(false);
+  const [selectedInvoice, setSelectedInvoice] = useState<any | null>(null);
   const [isPending, startTransition] = useTransition();
   
   // Form State
@@ -110,6 +285,18 @@ export default function BillingClient({ allCustomers, allServices, allInvoices, 
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Close invoice modal on Escape
+  useEffect(() => {
+    if (!selectedInvoice) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setSelectedInvoice(null);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [selectedInvoice]);
+
   const handleAddItem = () => {
     setItems([...items, { id: Math.random().toString(), name: "", price: 0, qty: 1, staffName: "" }]);
   };
@@ -175,6 +362,7 @@ export default function BillingClient({ allCustomers, allServices, allInvoices, 
             setCustomAmount('');
             setSplitCash('');
             setSplitOnline('');
+            router.refresh();
           }, 500);
         }, 300);
       } catch (error: any) {
@@ -241,32 +429,57 @@ export default function BillingClient({ allCustomers, allServices, allInvoices, 
                   <tr className="bg-neutral-50 dark:bg-neutral-800/50 text-neutral-600 dark:text-neutral-400 text-sm border-b border-neutral-200 dark:border-neutral-800">
                     <th className="py-4 px-4 font-medium">Invoice No</th>
                     <th className="py-4 px-4 font-medium">Customer</th>
+                    <th className="py-4 px-4 font-medium">Staff</th>
                     <th className="py-4 px-4 font-medium">Date</th>
                     <th className="py-4 px-4 font-medium text-right">Amount</th>
                     <th className="py-4 px-4 font-medium text-right">Advance</th>
                     <th className="py-4 px-4 font-medium text-right">Due</th>
+                    <th className="py-4 px-4 font-medium text-center">Bill</th>
                   </tr>
                 </thead>
                 <tbody className="text-sm">
-                  {filteredInvoices.map((inv) => (
-                    <tr key={inv.id} className="border-b border-neutral-100 dark:border-neutral-800 last:border-0 hover:bg-neutral-50 dark:hover:bg-neutral-800/30">
-                      <td className="py-4 px-4 font-medium text-purple-600 dark:text-purple-400">{inv.invoiceNumber}</td>
-                      <td className="py-4 px-4">
-                        <div className="font-medium text-neutral-800 dark:text-neutral-200">{inv.customer?.name}</div>
-                        {inv.customer?.phone && <div className="text-xs text-neutral-500">{inv.customer.phone}</div>}
-                      </td>
-                      <td className="py-4 px-4 text-neutral-600 dark:text-neutral-400">
-                        {new Date(inv.createdAt).toLocaleDateString('en-GB')}
-                      </td>
-                      <td className="py-4 px-4 font-medium text-right text-neutral-800 dark:text-neutral-200">₹{inv.totalAmount.toFixed(2)}</td>
-                      <td className="py-4 px-4 text-right text-emerald-600">₹{(inv.advanceAmount || 0).toFixed(2)}</td>
-                      <td className="py-4 px-4 text-right">
-                        <span className={(inv.dueAmount || 0) > 0 ? "text-red-500 font-medium" : "text-emerald-500"}>
-                          ₹{(inv.dueAmount || 0).toFixed(2)}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
+                  {filteredInvoices.map((inv) => {
+                    const staffNames = getUniqueStaffNames(inv.items || []);
+                    return (
+                      <tr
+                        key={inv.id}
+                        onClick={() => setSelectedInvoice(inv)}
+                        className="border-b border-neutral-100 dark:border-neutral-800 last:border-0 hover:bg-neutral-50 dark:hover:bg-neutral-800/30 cursor-pointer"
+                      >
+                        <td className="py-4 px-4 font-medium text-purple-600 dark:text-purple-400">{inv.invoiceNumber}</td>
+                        <td className="py-4 px-4">
+                          <div className="font-medium text-neutral-800 dark:text-neutral-200">{inv.customer?.name}</div>
+                          {inv.customer?.phone && <div className="text-xs text-neutral-500">{inv.customer.phone}</div>}
+                        </td>
+                        <td className="py-4 px-4 text-neutral-700 dark:text-neutral-300">
+                          {staffNames.length > 0 ? staffNames.join(", ") : "-"}
+                        </td>
+                        <td className="py-4 px-4 text-neutral-600 dark:text-neutral-400">
+                          {new Date(inv.createdAt).toLocaleDateString('en-GB')}
+                        </td>
+                        <td className="py-4 px-4 font-medium text-right text-neutral-800 dark:text-neutral-200">₹{inv.totalAmount.toFixed(2)}</td>
+                        <td className="py-4 px-4 text-right text-emerald-600">₹{(inv.advanceAmount || 0).toFixed(2)}</td>
+                        <td className="py-4 px-4 text-right">
+                          <span className={(inv.dueAmount || 0) > 0 ? "text-red-500 font-medium" : "text-emerald-500"}>
+                            ₹{(inv.dueAmount || 0).toFixed(2)}
+                          </span>
+                        </td>
+                        <td className="py-4 px-4 text-center">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setSelectedInvoice(inv);
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-purple-50 dark:bg-purple-900/20 text-purple-600 dark:text-purple-400 hover:bg-purple-100 dark:hover:bg-purple-900/40 text-xs font-medium transition-colors cursor-pointer"
+                            title="View & Print Bill"
+                          >
+                            <Eye size={14} /> View
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -514,119 +727,93 @@ export default function BillingClient({ allCustomers, allServices, allInvoices, 
           </div>
 
           {/* Invoice Preview (Also used for printing) */}
-          <div className="bg-white border border-neutral-200 rounded-2xl p-8 shadow-lg invoice-print-container">
-            {/* Header */}
-            <div className="flex justify-between items-start mb-8 border-b border-neutral-100 pb-6">
-              <div className="flex flex-col gap-3">
-                <div className="relative w-40 h-16 shrink-0 overflow-hidden">
-                  <img src="/new-logo.jpg" alt="Shape Up Beauty Logo" className="w-full h-full object-contain object-left" />
-                </div>
-                <div className="text-sm text-neutral-500">
-                  <p className="max-w-[200px] leading-relaxed">{settings.salonAddress}</p>
-                  <p className="mt-1">Phone: {settings.salonPhone}</p>
-                </div>
-              </div>
-              <div className="text-right">
-                <h3 className="text-2xl font-bold text-neutral-800 mb-2">INVOICE</h3>
-                <p className="text-sm text-neutral-500"><span className="font-medium">Invoice No:</span> {invoiceId}</p>
-                <p className="text-sm text-neutral-500"><span className="font-medium">Date:</span> {new Date(invoiceDate).toLocaleDateString('en-GB')}</p>
-              </div>
-            </div>
-
-            {/* Bill To */}
-            <div className="mb-8">
-              <p className="text-sm font-semibold text-neutral-800 mb-2 border-b border-neutral-100 pb-2 inline-block">BILL TO</p>
-              {customerName ? (
-                <>
-                  <p className="font-medium text-neutral-800 text-lg">{customerName}</p>
-                  {customerPhone && <p className="text-sm text-neutral-500 mt-1">Phone: {customerPhone}</p>}
-                </>
-              ) : (
-                <p className="text-sm text-neutral-400 italic">Customer details will appear here</p>
-              )}
-            </div>
-
-            {/* Items Table */}
-            <div className="mb-8 overflow-x-auto rounded-xl border border-neutral-200">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-neutral-50 text-neutral-600 text-sm">
-                    <th className="py-3 px-4 font-medium border-b border-neutral-200">Description</th>
-                    <th className="py-3 px-4 font-medium border-b border-neutral-200">Staff</th>
-                    <th className="py-3 px-4 font-medium border-b border-neutral-200 text-right w-24">Rate</th>
-                    <th className="py-3 px-4 font-medium border-b border-neutral-200 text-center w-20">Qty</th>
-                    <th className="py-3 px-4 font-medium border-b border-neutral-200 text-right w-28">Amount</th>
-                  </tr>
-                </thead>
-                <tbody className="text-sm">
-                  {items.map((item, index) => (
-                    <tr key={index} className="border-b border-neutral-100 last:border-0">
-                      <td className="py-3 px-4 text-neutral-800">{item.name || <span className="text-neutral-400 italic">Item name</span>}</td>
-                      <td className="py-3 px-4 text-neutral-600">{item.staffName || "-"}</td>
-                      <td className="py-3 px-4 text-neutral-600 text-right">₹{item.price.toFixed(2)}</td>
-                      <td className="py-3 px-4 text-neutral-600 text-center">{item.qty}</td>
-                      <td className="py-3 px-4 text-neutral-800 font-medium text-right">₹{(item.price * item.qty).toFixed(2)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Summary */}
-            <div className="flex justify-end mb-8">
-              <div className="w-64 space-y-3">
-                <div className="flex justify-between text-sm text-neutral-600">
-                  <span>Subtotal</span>
-                  <span>₹{subtotal.toFixed(2)}</span>
-                </div>
-                {customAmount !== '' && Number(customAmount) > 0 && (
-                  <div className="flex justify-between text-sm text-neutral-600">
-                    <span>Custom Amount</span>
-                    <span>₹{Number(customAmount).toFixed(2)}</span>
-                  </div>
-                )}
-                {includeGst && (
-                  <div className="flex justify-between text-sm text-neutral-600">
-                    <span>GST (18%)</span>
-                    <span>₹{gst.toFixed(2)}</span>
-                  </div>
-                )}
-                <div className="flex justify-between text-lg font-bold text-neutral-800 pt-3 border-t border-neutral-200">
-                  <span>Total</span>
-                  <span>₹{total.toFixed(2)}</span>
-                </div>
-                {advanceAmount !== '' && (
-                  <>
-                    <div className="flex justify-between text-sm text-neutral-600">
-                      <span>Advance Paid</span>
-                      <span className="text-emerald-600">- ₹{Number(advanceAmount).toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between text-md font-bold text-neutral-800 pt-3 border-t border-neutral-200">
-                      <span>Due Amount</span>
-                      <span className={dueAmount > 0 ? "text-red-600" : "text-emerald-600"}>₹{dueAmount.toFixed(2)}</span>
-                    </div>
-                  </>
-                )}
-              </div>
-            </div>
-
-            {/* Footer */}
-            <div className="border-t border-neutral-100 pt-6 flex justify-between items-center">
-              <div>
-                <p className="text-sm font-medium text-neutral-800">Payment Mode</p>
-                <p className="text-sm text-neutral-500 mt-1">
-                  {paymentMode === 'Split' 
-                    ? `Split (Cash: ₹${splitCash || 0}, Online: ₹${splitOnline || 0})`
-                    : paymentMode}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="text-sm text-neutral-500 italic">Thank you for choosing Shape Up!</p>
-              </div>
-            </div>
-          </div>
+          <InvoiceDocument
+            settings={settings}
+            invoiceId={invoiceId}
+            invoiceDate={invoiceDate}
+            customerName={customerName}
+            customerPhone={customerPhone}
+            items={items}
+            subtotal={subtotal}
+            customAmount={Number(customAmount) || 0}
+            gst={gst}
+            includeGst={includeGst}
+            total={total}
+            advanceAmount={advanceAmount === '' ? 0 : Number(advanceAmount)}
+            dueAmount={dueAmount}
+            showAdvanceSection={advanceAmount !== ''}
+            paymentMode={
+              paymentMode === 'Split'
+                ? `Split (Cash: ₹${splitCash || 0}, Online: ₹${splitOnline || 0})`
+                : paymentMode
+            }
+          />
         </div>
       )}
+
+      {/* Saved Invoice View & Print Modal */}
+      {selectedInvoice && (() => {
+        const mappedItems = (selectedInvoice.items || []).map((item: any) => ({
+          name: item.description,
+          staffName: item.staffName || "",
+          price: Number(item.unitPrice) || 0,
+          qty: Number(item.quantity) || 1,
+        }));
+        const invSubtotal = mappedItems.reduce((acc: number, item: any) => acc + item.price * item.qty, 0);
+        const invCustom = Number(selectedInvoice.customAmount) || 0;
+        const invGst = Math.max(0, Number(selectedInvoice.totalAmount) - (invSubtotal + invCustom));
+        const invAdvance = Number(selectedInvoice.advanceAmount) || 0;
+        const invDue = Number(selectedInvoice.dueAmount) || 0;
+
+        return (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm print:static print:bg-transparent print:p-0"
+            onClick={() => setSelectedInvoice(null)}
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Invoice ${selectedInvoice.invoiceNumber}`}
+          >
+            <div
+              className="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl bg-transparent print:max-h-none print:overflow-visible"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex justify-end gap-3 mb-3 print:hidden">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-neutral-900 text-white text-sm font-medium shadow-md hover:bg-neutral-800 transition-colors cursor-pointer"
+                >
+                  <Printer size={16} /> Print / Download PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedInvoice(null)}
+                  className="inline-flex items-center justify-center p-2 rounded-xl bg-white text-neutral-600 hover:text-red-500 shadow-md transition-colors cursor-pointer"
+                  aria-label="Close invoice view"
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <InvoiceDocument
+                settings={settings}
+                invoiceId={selectedInvoice.invoiceNumber}
+                invoiceDate={selectedInvoice.createdAt}
+                customerName={selectedInvoice.customer?.name || ""}
+                customerPhone={selectedInvoice.customer?.phone || ""}
+                items={mappedItems}
+                subtotal={invSubtotal}
+                customAmount={invCustom}
+                gst={invGst}
+                includeGst={invGst > 0.01}
+                total={Number(selectedInvoice.totalAmount) || 0}
+                advanceAmount={invAdvance}
+                dueAmount={invDue}
+                showAdvanceSection={invAdvance > 0 || invDue > 0}
+              />
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

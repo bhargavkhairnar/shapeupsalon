@@ -33,6 +33,15 @@ export async function saveInvoice(data: any) {
   }
 
   // Create or Update Invoice
+  const mapInvoiceItems = (items: any[]) =>
+    items.map((item: any) => ({
+      description: item.name,
+      staffName: typeof item.staffName === "string" ? (item.staffName.trim() || null) : null,
+      unitPrice: item.price,
+      quantity: item.qty,
+      total: item.price * item.qty
+    }));
+
   const invoice = await prisma.invoice.upsert({
     where: { invoiceNumber: data.invoiceId },
     update: {
@@ -41,13 +50,7 @@ export async function saveInvoice(data: any) {
       createdAt: data.invoiceDate ? new Date(data.invoiceDate) : undefined,
       items: {
         deleteMany: {},
-        create: data.items.map((item: any) => ({
-          description: item.name,
-          staffName: item.staffName || null,
-          unitPrice: item.price,
-          quantity: item.qty,
-          total: item.price * item.qty
-        }))
+        create: mapInvoiceItems(data.items)
       },
       advanceAmount: data.advanceAmount || 0,
       dueAmount: data.dueAmount || 0,
@@ -60,13 +63,7 @@ export async function saveInvoice(data: any) {
       status: "PAID",
       createdAt: data.invoiceDate ? new Date(data.invoiceDate) : undefined,
       items: {
-        create: data.items.map((item: any) => ({
-          description: item.name,
-          staffName: item.staffName || null,
-          unitPrice: item.price,
-          quantity: item.qty,
-          total: item.price * item.qty
-        }))
+        create: mapInvoiceItems(data.items)
       },
       advanceAmount: data.advanceAmount || 0,
       dueAmount: data.dueAmount || 0,
@@ -76,5 +73,6 @@ export async function saveInvoice(data: any) {
 
   revalidatePath("/admin");
   revalidatePath("/admin/billing");
+  revalidatePath("/admin/customers");
   return { success: true, invoice };
 }

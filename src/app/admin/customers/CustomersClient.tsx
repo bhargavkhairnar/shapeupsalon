@@ -153,7 +153,12 @@ export default function CustomersClient({ initialCustomers, deleteCustomerAction
                           <div className="mt-2 space-y-1">
                             {inv.items.map((item: any) => (
                               <p key={item.id} className="text-sm text-neutral-600 dark:text-neutral-400 flex justify-between gap-4">
-                                <span>{item.description} (x{item.quantity})</span>
+                                <span>
+                                  {item.description} (x{item.quantity})
+                                  {item.staffName ? (
+                                    <span className="text-purple-600 dark:text-purple-400 ml-1.5 font-medium">• Staff: {item.staffName}</span>
+                                  ) : null}
+                                </span>
                                 <span>₹{item.total}</span>
                               </p>
                             ))}

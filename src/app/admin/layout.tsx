@@ -47,9 +47,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   ];
 
   return (
-    <div className="flex h-screen bg-[#FDFBF7] dark:bg-neutral-950 font-sans">
+    <div className="flex h-screen bg-[#FDFBF7] dark:bg-neutral-950 font-sans print:block print:h-auto print:bg-white">
       {/* Sidebar */}
-      <aside className="w-64 bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 flex flex-col justify-between">
+      <aside className="w-64 bg-white dark:bg-neutral-900 border-r border-neutral-200 dark:border-neutral-800 flex flex-col justify-between print:hidden">
         <div>
           <div className="p-6 border-b border-neutral-200 dark:border-neutral-800">
             <h1 className="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-purple-600 to-pink-500 font-playfair">
@@ -83,9 +83,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 flex flex-col overflow-hidden">
+      <main className="flex-1 flex flex-col overflow-hidden print:block print:overflow-visible">
         {/* Header */}
-        <header className="h-20 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between px-8 shrink-0 relative z-40">
+        <header className="h-20 bg-white/80 dark:bg-neutral-900/80 backdrop-blur-md border-b border-neutral-200 dark:border-neutral-800 flex items-center justify-between px-8 shrink-0 relative z-40 print:hidden">
           <h2 className="text-xl font-semibold text-neutral-800 dark:text-neutral-200">
             Overview
           </h2>
@@ -99,7 +99,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </header>
 
         {birthdayCustomers.length > 0 && (
-          <div className="bg-gradient-to-r from-pink-500/10 to-purple-500/10 border-b border-pink-100 dark:border-pink-900/30 px-8 py-3 flex items-center shrink-0">
+          <div className="bg-gradient-to-r from-pink-500/10 to-purple-500/10 border-b border-pink-100 dark:border-pink-900/30 px-8 py-3 flex items-center shrink-0 print:hidden">
             <Gift className="w-5 h-5 text-pink-500 mr-3 animate-bounce" />
             <p className="text-sm font-medium text-pink-700 dark:text-pink-300">
               🎉 It's a special day! Today is the birthday of: {birthdayCustomers.map(c => c.name).join(", ")}. Don't forget to wish them!
@@ -108,7 +108,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         )}
 
         {/* Scrollable Content */}
-        <div className="flex-1 overflow-auto p-8">
+        <div className="flex-1 overflow-auto p-8 print:overflow-visible print:p-0">
           {children}
         </div>
       </main>
